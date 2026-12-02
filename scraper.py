@@ -20,12 +20,10 @@ HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
 }
 
-# Proxy settings (uses local Xray client tunneling to RU server)
-RU_PROXY = "http://127.0.0.1:10809"
-PROXIES = {
-    'http': RU_PROXY,
-    'https': RU_PROXY,
-}
+# Proxy settings: on the RU node yakutskenergo.ru is reachable directly;
+# set YE_RU_PROXY env (e.g. http://127.0.0.1:10809) only when a proxy is needed.
+RU_PROXY = os.environ.get("YE_RU_PROXY", "")
+PROXIES = {'http': RU_PROXY, 'https': RU_PROXY} if RU_PROXY else None
 
 # Кеш для результатов парсера
 _cache = {
@@ -114,7 +112,8 @@ def save_disk_cache(schedules, timestamp, urls=None):
 def create_session():
     session = requests.Session()
     session.headers.update(HEADERS)
-    session.proxies.update(PROXIES)
+    if PROXIES:
+        session.proxies.update(PROXIES)
     session.verify = False
     return session
 
@@ -125,7 +124,9 @@ def get_latest_maintenance_urls(session=None):
         try:
             kwargs = {'timeout': 25}
             if client is requests:
-                kwargs.update({'headers': HEADERS, 'verify': False, 'proxies': PROXIES})
+                kwargs.update({'headers': HEADERS, 'verify': False})
+                if PROXIES:
+                    kwargs['proxies'] = PROXIES
             response = client.get(NEWS_LIST_URL, **kwargs)
             response.raise_for_status()
             soup = BeautifulSoup(response.content, 'html.parser')
@@ -154,7 +155,9 @@ def parse_maintenance_page(url, session=None):
             logging.info(f"Parsing page: {url}")
             kwargs = {'timeout': 25}
             if client is requests:
-                kwargs.update({'headers': HEADERS, 'verify': False, 'proxies': PROXIES})
+                kwargs.update({'headers': HEADERS, 'verify': False})
+                if PROXIES:
+                    kwargs['proxies'] = PROXIES
             response = client.get(url, **kwargs)
             response.raise_for_status()
             soup = BeautifulSoup(response.content, 'html.parser')
